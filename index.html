@@ -1,0 +1,472 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="description" content="Calcula tus puntos acumulados y el promedio que necesitas en las evaluaciones pendientes para alcanzar tu meta sobre 20.">
+  <title>Nota20 · Calculadora de notas</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --paper:#f3f5fb; --surface:white; --ink:#161b38; --muted:#58627b;
+      --line:#e0e4ef; --field:#f8f9fd; --blue:#343ad1; --soft:#eff0ff;
+      --error:#a32c39; --accent:#d3fe83; --gap:clamp(16px,3vw,28px);
+      --shadow:0 3px 7px #131e5b04,0 12px 28px #131e5b06;
+    }
+    @media(prefers-color-scheme:dark){
+      :root{
+        --paper:#0e1121; --surface:#191d32; --ink:#f5f6ff; --muted:#b2bad2;
+        --line:#353b56; --field:#13172a; --blue:#b4bbff; --soft:#2c315c;
+        --error:#ffacaa; --shadow:none;
+      }
+    }
+    *{box-sizing:border-box}
+    body{
+      margin:0 auto; max-width:1032px; padding:0 32px 32px;
+      font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Arial,sans-serif;
+      background:var(--paper); color:var(--ink); -webkit-text-size-adjust:100%;
+      font-variant-numeric:tabular-nums;
+    }
+    h1,h2,p{margin:0}
+    h1{font-size:27px;letter-spacing:-1.2px;line-height:1}
+    h1 span{color:var(--blue)}
+    h2{font-size:21px;letter-spacing:-.65px;line-height:1.2}
+    button,input{font:inherit;color:inherit}
+    button{
+      cursor:pointer; min-height:44px; min-width:44px; border:none; border-radius:12px; background:none;
+      display:inline-flex; align-items:center; justify-content:center; gap:7px;
+      padding:0 10px; font-weight:650; font-size:14px; touch-action:manipulation;
+    }
+    button:hover{background:var(--soft);color:var(--blue)}
+    button:active{transform:translateY(1px)}
+    button:disabled{cursor:default;opacity:.45}
+    :focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+    svg.ico{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+    header,.group,.between,.brand,.numbers,.foot{display:flex;align-items:center;gap:9px}
+    header,.between,.numbers,.foot{justify-content:space-between}
+    header{height:100px;margin-bottom:12px}
+    .brand svg{width:38px;transform:rotate(-6deg)}
+    header button{color:var(--muted)}
+    main{display:grid;grid-template-columns:minmax(0, .93fr) minmax(0,1.22fr);align-items:start;gap:22px}
+    .panel,.hero{border-radius:24px;overflow:hidden;box-shadow:var(--shadow)}
+    .panel{background:var(--surface);border:1px solid var(--line)}
+    .hero{
+      color:#fff;background:linear-gradient(120deg,#3031bc 0%,#463fdb 51%,#5756ee 100%);
+      position:relative;isolation:isolate;padding:var(--gap);
+    }
+    .hero:before{
+      content:"";position:absolute;inset:-30%;z-index:-2;opacity:.2;transform:rotate(-13deg);
+      background-image:linear-gradient(90deg,#fff7 1px,transparent 1px),linear-gradient(#fff7 1px,transparent 1px);
+      background-size:24px 24px;mask-image:linear-gradient(90deg,transparent 36%,#000 78%);
+      -webkit-mask-image:linear-gradient(90deg,transparent 36%,#000 78%);
+    }
+    .hero h2{font-size:16px;font-weight:550;letter-spacing:-.2px}
+    .sticker{position:absolute;top:12px;right:2%;width:35%;z-index:-1}
+    .score{display:flex;align-items:baseline;gap:9px;margin:6px 0 2px}
+    #answer{font-size:clamp(54px,7vw,76px);font-weight:750;letter-spacing:-.065em;line-height:1.07}
+    #answer.long{font-size:42px}
+    #answer.exact{font-size:31px}
+    .score small{font-size:24px;font-weight:500;color:#d8daff;letter-spacing:-1px}
+    #explain{font-size:15px;line-height:1.4;min-height:2.8em;max-width:92%;text-wrap:pretty}
+    .progress{height:9px;background:#ffffff3b;border-radius:12px;overflow:hidden;margin:20px 0 10px}
+    #fill{height:100%;width:0;background:var(--accent);border-radius:inherit}
+    .numbers{font-size:13px;font-weight:550;flex-wrap:wrap;gap:4px}
+    .numbers b{font-weight:750;color:var(--accent)}
+    .goal{padding:16px var(--gap);margin-top:16px;gap:6px}
+    .goal .ico{color:var(--blue)}
+    .goal label{font-weight:700;letter-spacing:-.3px}
+    .stepper{gap:3px;border-radius:14px;background:var(--field);border:1px solid var(--line)}
+    .stepper button{padding:0}
+    .stepper input{width:60px;text-align:center;border:0;background:none;padding:0;min-height:42px;font-weight:700;font-size:18px}
+    .grades{padding:var(--gap)}
+    .grades .between{margin-bottom:18px}
+    #example{color:var(--blue);margin-right:-7px;font-size:14px}
+    .row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0, .62fr) minmax(0,.62fr) 40px;gap:9px;align-items:center}
+    .titles{font-size:13px;margin-bottom:8px;font-weight:600;color:var(--muted)}
+    .titles span:not(:first-child){text-align:center}
+    .titles span:first-child{padding-left:3px}
+    #rows{display:grid;gap:10px}
+    input{
+      border:1px solid var(--line);background:var(--field);width:100%;min-width:0;
+      border-radius:11px;height:47px;padding:0 10px;-webkit-appearance:none;appearance:none;
+    }
+    input::placeholder{color:var(--muted);font-weight:400;opacity:.85}
+    input[inputmode]{text-align:center;padding:0 3px;font-weight:600}
+    input[aria-invalid=true]{outline:2px solid var(--error);outline-offset:-2px}
+    .delete{color:var(--muted);padding:0;justify-self:center}
+    .delete:hover{color:var(--error)}
+    #add{background:var(--soft);color:var(--blue);width:100%;margin-top:16px;min-height:47px}
+    #add:hover{box-shadow:inset 0 0 0 1px var(--blue)}
+    .tip,.foot,#saved{color:var(--muted);font-size:13px}
+    .tip{margin-top:15px;line-height:1.5;text-wrap:pretty}
+    #error,#goalError{font-size:14px;color:var(--error);font-weight:600}
+    #error:not(:empty),#goalError:not(:empty){margin-top:12px}
+    .foot{margin:12px 0 0;gap:6px}
+    #saved{display:flex;align-items:center;gap:7px}
+    #saved .ico{width:15px}
+    #reset{color:var(--muted);font-size:13px;margin-right:-6px}
+    #reset .ico{width:16px}
+    .play{padding:18px var(--gap) 21px;margin-top:16px}
+    .play h2{font-size:17px;margin:0 0 8px}
+    .play p{font-size:15px;color:var(--muted)}
+    .play b{color:var(--ink)}
+    #guess{accent-color:var(--blue);appearance:auto;-webkit-appearance:auto;background:none;border:0;outline-offset:0;padding:0;height:32px;margin:4px 0 0;display:block;cursor:pointer}
+    #projection{font-size:17px;font-weight:750;color:var(--blue)}
+    [hidden]{display:none!important}
+    dialog{
+      background:var(--surface); color:var(--ink); width:min(430px,92vw);
+      border:1px solid var(--line);border-radius:24px;padding:24px;
+    }
+    dialog::backdrop{background:#090c288c}
+    dialog p{margin:14px 0;font-size:15px;line-height:1.55}
+    dialog .group{justify-content:flex-end;gap:12px;margin-top:18px}
+    .primary{background:#403cce;color:white;padding:0 18px}
+    dialog .primary:hover{background:#3430b2;color:white}
+    .visually-hidden{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+    @media(max-width:865px){
+      body{max-width:575px;padding:0 18px 24px;--gap:21px}
+      main{grid-template-columns:minmax(0,1fr);gap:16px}
+      header{height:77px;margin-bottom:0}
+      .brand svg{width:33px}
+      h1{font-size:25px}
+      h2{font-size:20px}
+      header button{margin-right:-9px}
+      .hero,.panel{border-radius:21px}
+      .sticker{max-width:136px}
+      #answer{font-size:62px}
+      #explain{font-size:14px;min-height:1.45em}
+      .goal{padding-block:12px}
+      .grades{padding-top:12px}
+      .grades .between{margin-bottom:10px}
+      .row{grid-template-columns:minmax(0,1fr) minmax(0,.7fr) minmax(0,.7fr) 33px;gap:7px}
+      .titles{font-size:12px}
+      .delete{justify-self:start;width:40px;min-width:40px}
+      .tip{margin-top:12px}
+      .foot{margin-top:5px}
+    }
+    @media(max-width:440px){
+      body{padding-inline:14px;--gap:17px}
+      .sticker{width:33%;top:8px;right:3%}
+      .hero{padding:21px 20px 19px}
+      .goal{margin-top:13px}
+      .row{grid-template-columns:minmax(0,1fr) minmax(0,.72fr) minmax(0,.72fr) 31px;gap:6px}
+      #example{gap:4px;font-size:13px}
+      #saved{font-size:12px}
+    }
+    @media(max-width:365px){
+      body{padding-inline:10px;--gap:13px}
+      .row{grid-template-columns:minmax(0,1fr) minmax(0,.8fr) minmax(0,.8fr) 27px}
+      .goal label .ico,#example .ico{display:none}
+      .goal label{font-size:15px}
+      .stepper input{width:50px}
+      h2{font-size:18px}
+      #answer{font-size:51px}
+      #answer.exact{font-size:25px}
+      .score small{font-size:20px}
+      #explain{font-size:13px}
+      .hero{padding:17px}
+      .sticker{width:30%}
+      .titles{font-size:11px}
+      .delete{width:34px;min-width:34px}
+    }
+  </style>
+</head>
+<body>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <symbol id="plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+    <symbol id="trash" viewBox="0 0 24 24"><path d="M3 6h18M9 6V3h6v3m-9 0 1 14q0 1 1 1h8q1 0 1-1l1-14M10 10v7M14 10v7"/></symbol>
+  </svg>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 40 40" aria-hidden="true">
+        <rect x="4" y="4" width="33" height="34" rx="9" fill="#4441de"/>
+        <path d="M13 21l5 5 11-12" stroke="#d3fe83" fill="none" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
+        <path d="M13 3v6M26 3v6" stroke="currentColor" stroke-width="3.5" stroke-linecap="round"/>
+      </svg>
+      <h1>Nota<span>20</span><span class="visually-hidden"> · Calculadora de notas</span></h1>
+    </div>
+    <button id="help"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5"/><path d="M9.3 9a2.8 2.8 0 1 1 4 2.6c-1 .6-1.3 1.3-1.3 2.2m0 3h.01"/></svg>Cómo funciona</button>
+  </header>
+  <noscript>Activa JavaScript en tu navegador para calcular las notas.</noscript>
+  <main>
+    <div>
+      <section class="hero" aria-label="Resultado" aria-live="polite" aria-atomic="true">
+        <svg class="sticker" viewBox="0 0 150 130" aria-hidden="true">
+          <g stroke-linecap="round" stroke-linejoin="round">
+            <path d="M15 83Q-1 119 61 96T141 35" fill="none" stroke="#b6bdff" stroke-width="2.8" stroke-dasharray="5 6"/>
+            <path d="M10 43l13 3m-3-18 10 8M102 10l-5 11" stroke="#fafcff" stroke-width="3.4"/>
+            <g transform="rotate(12 77 66)">
+              <path id="shape" d="M69 18Q76 4 84 18L97 43 124 47Q139 49 128 61L108 80 113 107Q116 122 101 115L76 102 51 115Q36 122 39 107L44 80 24 61Q13 49 28 47L55 43Z" fill="#151839" stroke="#151839" stroke-width="6" transform="translate(0 5)"/>
+              <use href="#shape" transform="translate(0 -5)" style="filter:none"/>
+              <path d="M69 18Q76 4 84 18L97 43 124 47Q139 49 128 61L108 80 113 107Q116 122 101 115L76 102 51 115Q36 122 39 107L44 80 24 61Q13 49 28 47L55 43Z" fill="#d3fe83" stroke="#fff" stroke-width="5"/>
+              <path d="M62 58v8m25-8v8" stroke="#151839" stroke-width="6.5"/>
+              <path d="M64 76q11 14 22 0" fill="none" stroke="#151839" stroke-width="4"/>
+              <path d="M51 72h5m37 0h5" stroke="#ffa590" stroke-width="5"/>
+            </g>
+            <path d="M126 11q1 12 12 13-11 1-12 13-2-12-12-13 10-1 12-13M19 103q1 10 10 11-9 2-10 11-1-9-10-11 9-1 10-11" fill="#fff"/>
+          </g>
+        </svg>
+        <h2 id="heading">Promedio necesario</h2>
+        <div class="score"><span id="answer">10</span><small>/ 20</small></div>
+        <p id="explain">Agrega tus notas para ajustar el cálculo.</p>
+        <div class="progress" aria-hidden="true"><div id="fill"></div></div>
+        <div class="numbers"><span><b id="evaluated">0 %</b> evaluado</span><span><b id="points">0</b> pts. acumulados</span></div>
+      </section>
+      <section class="panel goal">
+        <div class="between">
+          <label for="target" class="group"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="1.5"/></svg>Mi meta final</label>
+          <div class="stepper group">
+            <button id="down" aria-label="Bajar un punto"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button>
+            <input id="target" aria-describedby="goalError" inputmode="decimal" autocomplete="off" value="10">
+            <button id="up" aria-label="Subir un punto"><svg class="ico" aria-hidden="true"><use href="#plus"/></svg></button>
+          </div>
+        </div>
+        <p id="goalError" role="alert"></p>
+      </section>
+    </div>
+    <div>
+      <section class="panel grades">
+        <div class="between">
+          <h2>Evaluaciones</h2>
+          <button id="example"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4q1 8 8 9-7 1-8 8-1-7-8-8 7-1 8-9Zm9-2v6m-3-3h6"/></svg><span>Ver ejemplo</span></button>
+        </div>
+        <div class="row titles" aria-hidden="true"><span>Actividad</span><span>Nota / 20</span><span>Peso (%)</span></div>
+        <div id="rows"></div>
+        <template id="row">
+          <div class="row">
+            <input autocomplete="off" maxlength="55" class="subject">
+            <input autocomplete="off" inputmode="decimal" placeholder="—" class="mark">
+            <input autocomplete="off" inputmode="decimal" placeholder="—" class="weight">
+            <button class="delete"><svg class="ico" aria-hidden="true"><use href="#trash"/></svg></button>
+          </div>
+        </template>
+        <div id="error" role="alert"></div>
+        <button id="add"><svg class="ico" aria-hidden="true"><use href="#plus"/></svg>Añadir evaluación</button>
+        <p class="tip">El peso es el porcentaje que vale cada actividad. Deja la nota en blanco si aún no la tienes.</p>
+      </section>
+      <section class="panel play" id="sim" hidden>
+        <h2><label for="guess">¿Y si saco otra nota?</label></h2>
+        <p>Con <b id="avg">15</b> de promedio en lo que falta, tu nota final sería <output for="guess" id="projection"></output>.</p>
+        <input type="range" id="guess" min="0" max="20" step=".1" value="15">
+      </section>
+      <div class="foot">
+        <div id="saved"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></svg><span>Datos en este navegador</span></div>
+        <button id="reset"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 11a8 8 0 1 1 2 7M4 5v6h6"/></svg>Reiniciar</button>
+      </div>
+    </div>
+  </main>
+  <dialog id="guide" aria-labelledby="guideTitle">
+    <h2 id="guideTitle">Cómo funciona Nota20</h2>
+    <p>Escribe la nota que quieres al final de la materia. El 10 inicial es solo un ejemplo. Puedes cambiarlo por cualquier valor de 0 a 20.</p>
+    <p>Anota cada calificación y su peso. Un 14 en un parcial que vale el 30 % te da 4,2 puntos. El nombre de la actividad es opcional.</p>
+    <p>Restamos a tu meta los puntos que ya tienes y dividimos lo que falta entre la fracción pendiente. Si llevas 9 puntos, buscas un 14 y falta el 40 %, necesitas (14 − 9) ÷ 0,40 = <strong>12,5</strong>.</p>
+    <p>Usa coma o punto y hasta dos decimales. El promedio necesario se redondea hacia arriba a la centésima. La escala y las reglas de tu institución pueden variar.</p>
+    <form method="dialog" class="group"><button class="primary">Entendido</button></form>
+  </dialog>
+  <dialog id="confirm" aria-labelledby="confirmTitle">
+    <h2 id="confirmTitle">¿Borrar los datos?</h2>
+    <p>Se eliminarán las evaluaciones de esta calculadora y la meta volverá a 10.</p>
+    <form method="dialog" class="group">
+      <button value="cancel" autofocus>Cancelar</button><button class="primary" value="clear">Borrar todo</button>
+    </form>
+  </dialog>
+  <script>
+    'use strict';
+    const $ = selector => document.querySelector(selector);
+    const rows = $('#rows');
+    const goal = $('#target');
+    const key = 'nota20.calculadora.v1';
+    const empty = () => ({goal: '10', rows: [['','',''],['','','']]});
+    const example = {goal:'14', rows:[['Parcial 1','14','30'],['Proyecto','16','30'],['Final','','40']]};
+    let snapshot = null;
+    let current = null;
+    const fmt = (n, decimals = 2) => n.toLocaleString('es-VE', {maximumFractionDigits:decimals});
+    const text = (sel,value) => { $(sel).textContent = value; };
+
+    // Los datos se guardan en centésimas para calcular sin errores de coma flotante.
+    // Un peso de 100 % equivale a 10 000 unidades y una nota de 20 a 2 000.
+    function units(raw, min, max) {
+      const value = raw.trim().replace(',', '.');
+      if (!/^(?:\d{1,3}(?:\.\d{0,2})?|\.\d{1,2})$/.test(value)) return null;
+      const n = Math.round(Number(value) * 100);
+      return (n >= min && n <= max) ? n : null;
+    }
+    function calculate(target, graded) {
+      const done = graded.reduce((sum, row) => sum + row.weight, 0);
+      const earned = graded.reduce((sum, row) => sum + row.mark * row.weight, 0);
+      const left = 10000 - done;
+      const deficit = target * 10000 - earned;
+      const max = earned + 2000 * left;
+      let title = 'Promedio necesario';
+      let result, explanation;
+      if (left === 0) {
+        title = 'Nota final';
+        result = fmt(earned / 1e6, 6);
+        explanation = deficit <= 0 ? '¡Llegaste a tu meta!' : 'Tu nota quedó por debajo de la meta.';
+      } else if (deficit <= 0) {
+        title = 'Meta alcanzada';
+        result = '0';
+        explanation = 'Ya tienes los puntos para tu meta de ' + fmt(target/100) + '.';
+      } else if (deficit > left * 2000) {
+        title = 'Máximo posible';
+        result = fmt(max / 1e6, 6);
+        explanation = 'Incluso con 20 en lo que falta, no llegas a ' + fmt(target/100) + '.';
+      } else {
+        result = fmt(Math.ceil(deficit / left) / 100);
+        explanation = done === 0 ? 'Agrega tus notas para ajustar el cálculo.'
+          : 'En el ' + fmt(left/100) + ' % pendiente para llegar a ' + fmt(target/100) + '.';
+      }
+      return {done, earned, left, title, result, explanation};
+    }
+
+    function inputs() {
+      return [...rows.children].map(row => [...row.querySelectorAll('input')]);
+    }
+    function readForm() {
+      return {goal:goal.value, rows:inputs().map(group => group.map(field => field.value))};
+    }
+    function restore() {
+      try {
+        const data = JSON.parse(localStorage.getItem(key));
+        if (data && typeof data.goal === 'string' && Array.isArray(data.rows) && data.rows.length &&
+            data.rows.every(r => Array.isArray(r) && r.length === 3 && r.every(v => typeof v === 'string'))) return data;
+      } catch { /* La calculadora también funciona sin almacenamiento local. */ }
+      return empty();
+    }
+    function save() {
+      if (snapshot) {
+        text('#saved span','Ejemplo temporal');
+        return;
+      }
+      try {
+        const data = JSON.stringify(readForm());
+        if (data === JSON.stringify(empty())) localStorage.removeItem(key);
+        else localStorage.setItem(key, data);
+        text('#saved span','Datos en este navegador');
+      } catch { text('#saved span','Sin guardado local'); }
+    }
+    function addRow(values = ['','','']) {
+      const row = $('#row').content.firstElementChild.cloneNode(true);
+      row.querySelectorAll('input').forEach((field,i) => { field.value=values[i]; });
+      rows.append(row);
+      return row;
+    }
+    function labelRows() {
+      [...rows.children].forEach((row,i) => {
+        const n = i + 1;
+        row.querySelector('.subject').placeholder = 'Actividad ' + n;
+        const names = ['Nombre de la actividad ', 'Nota sobre 20 de la actividad ', 'Peso en porcentaje de la actividad ', 'Quitar actividad '];
+        row.querySelectorAll('input,button').forEach((field,j) => field.setAttribute('aria-label', names[j]+n));
+      });
+    }
+    function load(data) {
+      goal.value = data.goal;
+      rows.replaceChildren();
+      data.rows.forEach(addRow);
+      $('#guess').value = 15;
+      labelRows();
+      update();
+    }
+    function simulate() {
+      if (!current || !current.left) return;
+      const guess = Math.round(Number($('#guess').value) * 100);
+      text('#avg',fmt(guess/100));
+      text('#projection',fmt((current.earned + guess * current.left) / 1e6, 6));
+    }
+    function update() {
+      const target = units(goal.value,0,2000);
+      let error = '';
+      let total = 0;
+      const graded = [];
+      goal.setAttribute('aria-invalid', String(target === null));
+      text('#goalError',target === null ? 'Escribe una meta de 0 a 20 con hasta dos decimales.' : '');
+      $('#down').disabled = target === 0;
+      $('#up').disabled = target === 2000;
+      const fields = inputs();
+      fields.forEach(([,grade,weight],i) => {
+        const hasGrade = !!grade.value.trim();
+        const hasWeight = !!weight.value.trim();
+        const g = units(grade.value,0,2000);
+        const w = units(weight.value,1,10000);
+        const badG = hasGrade && g === null;
+        const badW = (hasWeight || hasGrade) && w === null;
+        grade.setAttribute('aria-invalid',String(badG));
+        weight.setAttribute('aria-invalid',String(badW));
+        const prefix = 'En la fila ' + (i+1) + ', ';
+        if (badG && !error) error = prefix + 'escribe una nota de 0 a 20 con hasta dos decimales.';
+        if (badW && !error) error = prefix + 'indica un peso de 0,01 a 100 %.';
+        if (w !== null) {
+          total += w;
+          if (g !== null) graded.push({mark:g,weight:w});
+        }
+      });
+      if (total > 10000 && !error) {
+        error = 'Los pesos suman ' + fmt(total / 100) + ' %. Reduce el total a 100 % o menos.';
+        for (const [,,weight] of fields) if (weight.value.trim()) weight.setAttribute('aria-invalid','true');
+      }
+      text('#error',error);
+      current = error || target === null ? null : calculate(target,graded);
+      const r = current;
+      const solution = r ? r.result : '—';
+      text('#heading', r ? r.title : 'Datos incompletos');
+      text('#answer',solution);
+      $('#answer').className = solution.length > 7 ? 'exact' : (solution.length > 5 ? 'long' : '');
+      text('#explain', r ? r.explanation : (error || $('#goalError').textContent));
+      text('#evaluated', r ? fmt(r.done/100) + ' %' : '—');
+      text('#points',r ? fmt(r.earned/1e6,6) : '—');
+      $('#fill').style.width = (r ? r.done/100 : 0) + '%';
+      $('#sim').hidden = !r || !r.done || !r.left;
+      $('#reset').hidden = !!snapshot;
+      text('#example span',snapshot ? 'Salir del ejemplo' : 'Ver ejemplo');
+      simulate();
+      save();
+    }
+    $('#down').onclick = () => step(-100);
+    $('#up').onclick = () => step(100);
+    function step(change) {
+      const next = (units(goal.value,0,2000) ?? 1000) + change;
+      goal.value = fmt(Math.min(2000,Math.max(0,next))/100);
+      update();
+    }
+    rows.addEventListener('input',update);
+    goal.addEventListener('input',update);
+    $('#guess').addEventListener('input',simulate);
+    $('#add').onclick = () => {
+      const row = addRow();
+      labelRows();
+      update();
+      row.querySelector('input').focus();
+    };
+    rows.addEventListener('click', event => {
+      const button = event.target.closest('.delete');
+      if (!button) return;
+      const row = button.closest('.row');
+      const next = row.nextElementSibling || row.previousElementSibling;
+      row.remove();
+      if (!rows.children.length) addRow();
+      labelRows();
+      update();
+      (next || rows.firstElementChild).querySelector('.subject').focus();
+    });
+    $('#help').onclick = () => $('#guide').showModal();
+    $('#example').onclick = () => {
+      if (snapshot) {
+        const previous = snapshot;
+        snapshot = null;
+        load(previous);
+      } else {
+        snapshot = readForm();
+        load(example);
+      }
+    };
+    $('#reset').onclick = () => {
+      $('#confirm').returnValue = '';
+      $('#confirm').showModal();
+    };
+    $('#confirm').addEventListener('close', () => {
+      if ($('#confirm').returnValue === 'clear') load(empty());
+    });
+    load(restore());
+  </script>
+</body>
+</html>
